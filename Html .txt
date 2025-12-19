@@ -1,0 +1,289 @@
+import React, { useState, useEffect } from 'react';
+import { Settings, Plus, Minus, Copy, Check, X, LayoutGrid, PlusCircle, Trash2, Info, Droplet } from 'lucide-react';
+
+const App = () => {
+  // --- 預設數據 ---
+  const defaultData = {
+    title: "Blue Nail Studio",
+    base: [
+      { id: 'b1', name: '極簡單色', price: 800 },
+      { id: 'b2', name: '暈染設計', price: 1100 },
+      { id: 'b3', name: '法式指彩', price: 1300 },
+      { id: 'b4', name: '貓眼光膠', price: 1000 }
+    ],
+    deco: [
+      { id: 'd1', name: '手繪設計', price: 150, unit: '指' },
+      { id: 'd2', name: '立體飾品', price: 50, unit: '顆' },
+      { id: 'd3', name: '貝殼/金箔', price: 80, unit: '指' },
+      { id: 'd4', name: '鏡面粉', price: 100, unit: '指' }
+    ],
+    removal: [
+      { id: 'r1', name: '不需卸甲', price: 0 },
+      { id: 'r2', name: '本店卸甲', price: 200 },
+      { id: 'r3', name: '他店卸甲', price: 450 }
+    ]
+  };
+
+  // --- 狀態管理 ---
+  const [config, setConfig] = useState(defaultData);
+  const [editMode, setEditMode] = useState(false);
+  const [selectedBase, setSelectedBase] = useState('b1');
+  const [selectedRemoval, setSelectedRemoval] = useState('r1');
+  const [decoCounts, setDecoCounts] = useState({ d1: 0, d2: 0, d3: 0, d4: 0 });
+  const [showSummary, setShowSummary] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // 讀取/儲存本地數據
+  useEffect(() => {
+    const saved = localStorage.getItem('nail-pro-config-v2');
+    if (saved) setConfig(JSON.parse(saved));
+  }, []);
+
+  const saveConfig = (newConfig) => {
+    setConfig(newConfig);
+    localStorage.setItem('nail-pro-config-v2', JSON.stringify(newConfig));
+  };
+
+  // --- 邏輯函數 ---
+  const updateItem = (type, index, field, value) => {
+    const newConfig = { ...config };
+    newConfig[type][index][field] = field === 'price' ? parseInt(value) || 0 : value;
+    saveConfig(newConfig);
+  };
+
+  const updateCount = (id, delta) => {
+    setDecoCounts(prev => ({
+      ...prev,
+      [id]: Math.max(0, (prev[id] || 0) + delta)
+    }));
+  };
+
+  const calculateTotal = () => {
+    let total = 0;
+    const lines = [];
+    
+    const b = config.base.find(x => x.id === selectedBase);
+    if (b) {
+      total += b.price;
+      lines.push(`${b.name}：$${b.price}`);
+    }
+
+    config.deco.forEach(d => {
+      const c = decoCounts[d.id] || 0;
+      if (c > 0) {
+        const sub = d.price * c;
+        total += sub;
+        lines.push(`${d.name} x${c}${d.unit}：$${sub}`);
+      }
+    });
+
+    const r = config.removal.find(x => x.id === selectedRemoval);
+    if (r && r.price > 0) {
+      total += r.price;
+      lines.push(`${r.name}：$${r.price}`);
+    }
+
+    return { total, lines };
+  };
+
+  const copyToClipboard = () => {
+    const res = calculateTotal();
+    const text = `【 ${config.title} 報價單 】\n------------------------\n${res.lines.join('\n')}\n------------------------\n預估總金額：NT$ ${res.total}\n\n*最終價格以現場溝通為主*`;
+    
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textArea);
+    
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const { total, lines } = calculateTotal();
+
+  return (
+    <div className="min-h-screen bg-[#F8F9FA] text-[#454D55] font-sans pb-40 max-w-md mx-auto relative overflow-x-hidden">
+      {/* Header */}
+      <header className="px-6 pt-10 pb-6 flex justify-between items-start">
+        <div className="flex-1">
+          {editMode ? (
+            <input 
+              className="bg-white border-b-2 border-[#5B7083] text-2xl font-serif font-bold text-[#5B7083] outline-none w-full"
+              value={config.title}
+              onChange={(e) => saveConfig({ ...config, title: e.target.value })}
+            />
+          ) : (
+            <h1 className="text-2xl font-serif font-bold text-[#5B7083] tracking-widest">{config.title}</h1>
+          )}
+          <p className="text-[#8E9AAF] text-[10px] tracking-[0.3em] uppercase mt-1">Management System</p>
+        </div>
+        <button 
+          onClick={() => setEditMode(!editMode)}
+          className={`ml-4 p-2 rounded-full shadow-sm transition-colors ${editMode ? 'bg-[#5B7083] text-white' : 'bg-white text-gray-400'}`}
+        >
+          <Settings size={20} />
+        </button>
+      </header>
+
+      {editMode && (
+        <div className="px-6 mb-4 animate-pulse">
+          <div className="bg-blue-50 text-[#5B7083] text-[11px] p-3 rounded-xl flex items-center border border-blue-100">
+            <Info size={14} className="mr-2" />
+            編輯模式：點擊下方文字或價格即可修改項目
+          </div>
+        </div>
+      )}
+
+      <main className="px-6 space-y-8">
+        {/* Base Services */}
+        <section>
+          <h2 className="text-[11px] font-bold tracking-widest text-[#8E9AAF] mb-4 flex items-center uppercase">
+            <LayoutGrid size={12} className="mr-2" /> Base 款式
+          </h2>
+          <div className="grid grid-cols-2 gap-3">
+            {config.base.map((item, idx) => (
+              <div 
+                key={item.id}
+                onClick={() => !editMode && setSelectedBase(item.id)}
+                className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                  selectedBase === item.id && !editMode 
+                  ? 'bg-[#5B7083] text-white border-[#5B7083] shadow-lg shadow-blue-900/10' 
+                  : 'bg-white border-gray-100 text-[#5B7083]'
+                }`}
+              >
+                {editMode ? (
+                  <div className="space-y-1">
+                    <input 
+                      className="bg-transparent border-b border-gray-200 text-sm font-bold w-full outline-none"
+                      value={item.name}
+                      onChange={(e) => updateItem('base', idx, 'name', e.target.value)}
+                    />
+                    <input 
+                      type="number"
+                      className="bg-transparent border-b border-gray-200 text-[10px] w-full outline-none"
+                      value={item.price}
+                      onChange={(e) => updateItem('base', idx, 'price', e.target.value)}
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <div className="text-sm font-bold mb-1">{item.name}</div>
+                    <div className={`text-[10px] ${selectedBase === item.id ? 'text-blue-100' : 'text-[#8E9AAF]'}`}>${item.price}</div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Add-ons */}
+        <section>
+          <h2 className="text-[11px] font-bold tracking-widest text-[#8E9AAF] mb-4 flex items-center uppercase">
+            <PlusCircle size={12} className="mr-2" /> Design 增項
+          </h2>
+          <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-blue-50 space-y-6">
+            {config.deco.map((item, idx) => (
+              <div key={item.id} className="flex items-center justify-between">
+                <div className="flex-1 mr-4">
+                  {editMode ? (
+                    <div className="space-y-1">
+                      <div className="flex space-x-2">
+                        <input className="bg-transparent border-b border-gray-100 text-sm font-bold w-full outline-none" value={item.name} onChange={(e) => updateItem('deco', idx, 'name', e.target.value)} />
+                        <input className="bg-transparent border-b border-gray-100 text-xs w-12 outline-none" value={item.unit} onChange={(e) => updateItem('deco', idx, 'unit', e.target.value)} />
+                      </div>
+                      <input type="number" className="bg-transparent border-b border-gray-100 text-[10px] w-full outline-none" value={item.price} onChange={(e) => updateItem('deco', idx, 'price', e.target.value)} />
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-sm font-bold text-[#5B7083]">{item.name}</p>
+                      <p className="text-[10px] text-[#8E9AAF]">$${item.price} / {item.unit}</p>
+                    </>
+                  )}
+                </div>
+                <div className="flex items-center space-x-4">
+                  <button onClick={() => updateCount(item.id, -1)} className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center text-[#5B7083] active:bg-gray-200"><Minus size={14}/></button>
+                  <span className="w-4 text-center font-bold text-sm">{decoCounts[item.id] || 0}</span>
+                  <button onClick={() => updateCount(item.id, 1)} className="w-8 h-8 rounded-lg bg-[#DEE2E6] flex items-center justify-center text-[#5B7083] active:bg-[#CED4DA]"><Plus size={14}/></button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Removal */}
+        <section>
+          <h2 className="text-[11px] font-bold tracking-widest text-[#8E9AAF] mb-4 flex items-center uppercase">
+            <Trash2 size={12} className="mr-2" /> Removal 卸甲
+          </h2>
+          <div className="flex bg-[#E9EDF0] p-1.5 rounded-2xl">
+            {config.removal.map((item, idx) => (
+              <button 
+                key={item.id}
+                onClick={() => !editMode && setSelectedRemoval(item.id)}
+                className={`flex-1 py-2.5 text-[11px] font-bold rounded-xl transition-all ${
+                  selectedRemoval === item.id && !editMode ? 'bg-white text-[#5B7083] shadow-sm' : 'text-[#8E9AAF]'
+                }`}
+              >
+                {editMode ? (
+                  <input 
+                    className="bg-transparent text-center w-full outline-none" 
+                    value={item.name} 
+                    onChange={(e) => updateItem('removal', idx, 'name', e.target.value)} 
+                  />
+                ) : item.name}
+              </button>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      {/* Footer Bar */}
+      <div className="fixed bottom-8 left-6 right-6 max-w-md mx-auto z-40">
+        <div className="bg-white/80 backdrop-blur-xl border border-white/60 rounded-[2.5rem] p-5 shadow-2xl flex items-center justify-between">
+          <div>
+            <p className="text-[9px] text-[#8E9AAF] tracking-widest mb-1 uppercase font-bold">Total Estimate</p>
+            <div className="flex items-baseline text-[#5B7083]">
+              <span className="text-xs mr-1">NT$</span>
+              <span className="text-3xl font-serif font-bold">{total}</span>
+            </div>
+          </div>
+          <button 
+            onClick={() => setShowSummary(true)}
+            className="bg-[#5B7083] text-white px-8 py-4 rounded-[1.8rem] text-sm font-bold tracking-widest active:scale-95 transition-transform shadow-lg shadow-blue-900/20"
+          >
+            生成明細
+          </button>
+        </div>
+      </div>
+
+      {/* Summary Modal */}
+      {showSummary && (
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="bg-white w-full max-w-sm rounded-[2.5rem] overflow-hidden shadow-2xl animate-in zoom-in duration-200">
+            <div className="p-8">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-xl font-serif font-bold text-[#5B7083]">報價單明細</h3>
+                <button onClick={() => setShowSummary(false)} className="text-gray-300"><X size={24} /></button>
+              </div>
+              <div className="bg-[#F1F3F5] rounded-2xl p-5 font-mono text-sm text-[#5B7083] leading-relaxed whitespace-pre-wrap mb-6 max-h-60 overflow-y-auto">
+                {`【 ${config.title} 報價單 】\n------------------------\n${lines.join('\n')}\n------------------------\n預估總金額：NT$ ${total}\n\n*最終價格以現場溝通為主*`}
+              </div>
+              <button 
+                onClick={copyToClipboard}
+                className={`w-full py-4 rounded-2xl font-bold flex items-center justify-center space-x-2 transition-colors ${copied ? 'bg-green-600 text-white' : 'bg-[#5B7083] text-white'}`}
+              >
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+                <span>{copied ? '已複製內容！' : '複製明細內容'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default App;
+
